@@ -41,6 +41,8 @@
   header img{height:42px;width:auto}
   header nav a{font-weight:800;font-size:14px;text-decoration:none;margin-left:20px;color:var(--azul);text-transform:uppercase}
   header nav a:hover{color:var(--rojo)}
+  .sonido{width:44px;height:44px;border:var(--borde);border-radius:50%;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;margin-left:16px;box-shadow:3px 3px 0 var(--tinta);vertical-align:middle}
+  .sonido svg{width:22px;height:22px;fill:var(--azul)}
   header .btn{min-height:44px;padding:8px 16px;box-shadow:4px 4px 0 var(--tinta)}
   @media (max-width:760px){header nav a:not(.btn){display:none}}
 
@@ -160,6 +162,7 @@
       <a href="#opina">Opina</a>
       <a href="#stickers">Stickers</a>
       <a href="#unete" class="btn rojo">Únete</a>
+      <button class="sonido" id="sonido" aria-label="Apagar sonidos" title="Sonidos"></button>
     </nav>
   </div>
 </header>
@@ -308,7 +311,7 @@ let paso = 0, aciertos = 0, marcas = [];
 function pintarJuego(){
   const puntos = DATOS.map((_,i) => `<i class="${marcas[i] || (i === paso ? "ahora" : "")}"></i>`).join("");
   if (paso >= DATOS.length){
-    const aura = aciertos * 200;
+    const aura = aciertos * 200; if (marcas.length) suena("19-aura");
     const texto = `Saqué ${aciertos} de ${DATOS.length} en ¿Real o trucho? de Soy LIBRE. ¿Tú cuánto sacas? ${location.href.split("#")[0]}#juego`;
     $("tarjeta-juego").innerHTML = `<div class="puntos">${puntos}</div><div class="final">
       <img src="img/stickers/${aciertos >= 4 ? "04-mil-de-aura" : aciertos >= 2 ? "20-npc" : "07-real-o-trucho"}.webp" alt="" style="width:150px;margin:0 auto 10px">
@@ -330,7 +333,7 @@ function pintarJuego(){
   $("botones").onclick = ev => {
     const b = ev.target.closest("[data-r]"); if (!b) return;
     const bien = (b.dataset.r === "1") === d.real;
-    if (bien) aciertos++; marcas[paso] = bien ? "ok" : "mal";
+    if (bien) aciertos++; marcas[paso] = bien ? "ok" : "mal"; suena(bien ? "12-acierto" : "13-error");
     $("botones").innerHTML = `<button class="btn chispa" id="sigue">${paso + 1 < DATOS.length ? "Siguiente" : "Ver mi aura"}</button>`;
     $("sigue").onclick = () => { paso++; pintarJuego(); };
     const r = $("respuesta");
@@ -376,6 +379,24 @@ $("unete-boton").innerHTML = E.whatsapp
   ? `<a class="btn chispa" href="${esc(E.whatsapp)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">${ICON.wa}</svg>Unirme al grupo de WhatsApp</a>`
   : `<p class="t" style="font-size:34px">Muy pronto</p><p style="margin-top:8px;font-weight:600">Mientras tanto, síguenos en nuestras redes.</p>
      <a class="btn blanco" href="#redes" style="margin-top:20px">Ver redes</a>`;
+/* Sonidos de interacción (del kit Soy LIBRE). Se pueden apagar con el botón del parlante. */
+const SON = {};
+["01-gota","02-doble-gota","12-acierto","13-error","14-aviso","15-chajchas","19-aura"].forEach(n => { const a = new Audio("sonidos/" + n + ".mp3"); a.preload = "auto"; a.volume = .45; SON[n] = a; });
+let sonidoOn = localStorage.getItem("soylibre-sonido") !== "off";
+const ICON_ON = '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
+const ICON_OFF = '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 6.6-1.4 1.4-2.6-2.6-2.6 2.6-1.4-1.4 2.6-2.6-2.6-2.6 1.4-1.4 2.6 2.6 2.6-2.6 1.4 1.4-2.6 2.6z"/></svg>';
+function pintarSonido(){ $("sonido").innerHTML = sonidoOn ? ICON_ON : ICON_OFF; $("sonido").setAttribute("aria-label", sonidoOn ? "Apagar sonidos" : "Encender sonidos"); }
+function suena(n){ if (!sonidoOn || !SON[n]) return; const a = SON[n].cloneNode(); a.volume = SON[n].volume; a.play().catch(() => {}); }
+pintarSonido();
+$("sonido").addEventListener("click", ev => { ev.stopPropagation(); sonidoOn = !sonidoOn; localStorage.setItem("soylibre-sonido", sonidoOn ? "on" : "off"); pintarSonido(); if (sonidoOn) suena("01-gota"); });
+document.addEventListener("click", ev => {
+  const t = ev.target.closest("a, button"); if (!t || t.id === "sonido") return;
+  if (t.matches("[data-r]")) return;                 // el juego pone su propio sonido
+  if (t.matches("[data-voto]")) return suena("02-doble-gota");
+  if (t.closest(".stickers")) return suena("15-chajchas");
+  if (t.id === "enviar-pregunta") return suena("14-aviso");
+  suena("01-gota");
+}, true);
 </script>
 </body>
 </html>
